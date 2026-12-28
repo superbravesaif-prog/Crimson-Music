@@ -1,0 +1,70 @@
+name: Build Crimson Music IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+
+    env:
+      EXPO_PUBLIC_AUDIUS_API_KEY: ${{ vars.EXPO_PUBLIC_AUDIUS_API_KEY }}
+      IOS_BUNDLE_IDENTIFIER: com.crimson.personalbuild
+      SENTRY_DISABLE_AUTO_UPLOAD: "true"
+      CI: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate iOS project
+        run: |
+          npx expo prebuild --platform ios --no-install
+          node scripts/fix-expo-ios-paths.js
+
+      - name: Install CocoaPods
+        run: |
+          cd ios
+          pod install
+
+      - name: Compile iPhone application
+        run: |
+          WORKSPACE=$(find ios -maxdepth 1 -name "*.xcworkspace" | head -1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$RUNNER_TEMP/crimson-build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          APP=$(find "$RUNNER_TEMP/crimson-build/Build/Products/Release-iphoneos" \
+            -maxdepth 1 -name "*.app" | head -1)
+
+          test -n "$APP"
+          cp -R "$APP" Payload/
+          ditto -c -k --keepParent Payload CrimsonMusic.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: CrimsonMusic-IPA
+          path: CrimsonMusic.ipa
+          retention-days: 7
