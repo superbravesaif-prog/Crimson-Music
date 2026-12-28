@@ -3,7 +3,7 @@ name: Build Crimson Music IPA
 on:
   workflow_dispatch:
 
-permissions:d\
+permissions:
   contents: read
 
 jobs:
