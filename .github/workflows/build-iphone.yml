@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
 
     env:
@@ -29,6 +29,7 @@ jobs:
 
       - name: Generate iOS project
         run: |
+          node -e "const fs=require('fs');const p='app.json';const c=JSON.parse(fs.readFileSync(p,'utf8'));c.expo.ios.icon=c.expo.icon;fs.writeFileSync(p,JSON.stringify(c,null,2));"
           npx expo prebuild --platform ios --no-install
           node scripts/fix-expo-ios-paths.js
 
